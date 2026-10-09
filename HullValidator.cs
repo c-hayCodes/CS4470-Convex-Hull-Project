@@ -1,12 +1,23 @@
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 class HullValidator
 {
-    public static void Run()
+    static readonly int[] NUM_TASKS = { 1, 2, 4, 8, 16, 32 };
+
+    public static void Run(
+        bool testParallel = false,
+        int trialsPerSize = 100,
+        int maxPoints = 1000)
     {
-        Console.WriteLine("Validator started");
-        const int trialsPerSize = 100;
-        const int maxPoints = 1000;
         const int seed = 4470;
+
+        Console.WriteLine("Validator started");
+        Console.WriteLine($"Mode: {(testParallel ? "Sequential + Parallel" : "Sequential")}");
+        Console.WriteLine($"Trials per size: {trialsPerSize}");
+        Console.WriteLine($"Maximum points: {maxPoints}");
 
         Random random = new(seed);
         var solver = new ConvexHullSolver();
@@ -18,47 +29,107 @@ class HullValidator
             for (int trial = 0; trial < trialsPerSize; trial++)
             {
                 List<Point> points = GeneratePoints(random, n);
-                points = points.OrderBy(p => p.X).ThenBy(p => p.Y).ToList(); // Ensure points are sorted as required by the algorithm
 
-                List<Point> actual = solver.Solve(points);
+                // Both solvers expect input sorted by X, then Y.
+                points = points
+                    .OrderBy(p => p.X)
+                    .ThenBy(p => p.Y)
+                    .ToList();
+
+                // Independent reference: Andrew's monotone chain.
                 List<Point> expected = ReferenceHull(points);
+
+                // Validate sequential solver.
+                List<Point> actual = solver.Solve(points);
 
                 if (!SameVertices(actual, expected))
                 {
-                    Console.WriteLine("FAILED!");
-                    Console.WriteLine($"Points: {n}");
-                    Console.WriteLine($"Trial: {trial + 1}");
-                    Console.WriteLine($"Tests passed: {testsPassed}");
-                    Console.WriteLine($"Expected hull size: {expected.Count}");
-                    Console.WriteLine($"Actual hull size: {actual.Count}");
-
-                    Console.WriteLine("\nInput points:");
-                    foreach (Point p in points)
-                        Console.WriteLine($"({p.X}, {p.Y})");
-
-                    Console.WriteLine("\nExpected hull:");
-                    foreach (Point p in expected)
-                        Console.WriteLine($"({p.X}, {p.Y})");
-
-                    Console.WriteLine("\nActual hull:");
-                    foreach (Point p in actual)
-                        Console.WriteLine($"({p.X}, {p.Y})");
+                    PrintFailure(
+                        "SEQUENTIAL",
+                        n,
+                        trial,
+                        null,
+                        points,
+                        expected,
+                        actual,
+                        testsPassed
+                    );
                     return;
                 }
 
                 testsPassed++;
+
+                // Optionally validate all parallel configurations.
+                if (testParallel)
+                {
+                    foreach (int tasks in NUM_TASKS)
+                    {
+                        List<Point> parallelHull =
+                            solver.SolveParallel(points, tasks);
+
+                        if (!SameVertices(parallelHull, expected))
+                        {
+                            PrintFailure(
+                                "PARALLEL",
+                                n,
+                                trial,
+                                tasks,
+                                points,
+                                expected,
+                                parallelHull,
+                                testsPassed
+                            );
+                            return;
+                        }
+
+                        testsPassed++;
+                    }
+                }
             }
 
             Console.WriteLine($"Passed: {n} points");
         }
 
-        Console.WriteLine(
-            $"\nAll {testsPassed} tests passed!");
+        Console.WriteLine($"\nAll {testsPassed} solver tests passed!");
+    }
+
+    private static void PrintFailure(
+        string mode,
+        int numPoints,
+        int trial,
+        int? tasks,
+        List<Point> points,
+        List<Point> expected,
+        List<Point> actual,
+        int testsPassed)
+    {
+        Console.WriteLine($"\n{mode} VALIDATION FAILED!");
+        Console.WriteLine($"Points: {numPoints}");
+        Console.WriteLine($"Trial: {trial + 1}");
+
+        if (tasks.HasValue)
+            Console.WriteLine($"Leaf tasks: {tasks.Value}");
+
+        Console.WriteLine($"Tests passed: {testsPassed}");
+        Console.WriteLine($"Expected hull size: {expected.Count}");
+        Console.WriteLine($"Actual hull size: {actual.Count}");
+
+        Console.WriteLine("\nInput points:");
+        foreach (Point p in points)
+            Console.WriteLine($"({p.X}, {p.Y})");
+
+        Console.WriteLine("\nExpected hull:");
+        foreach (Point p in expected)
+            Console.WriteLine($"({p.X}, {p.Y})");
+
+        Console.WriteLine("\nActual hull:");
+        foreach (Point p in actual)
+            Console.WriteLine($"({p.X}, {p.Y})");
     }
 
     private static List<Point> GeneratePoints(Random random, int count)
     {
-        var points = new List<Point>();
+        var points = new List<Point>(count);
         var used = new HashSet<(int, int)>();
 
         while (points.Count < count)
@@ -73,7 +144,7 @@ class HullValidator
         return points;
     }
 
-    // Independent reference: Andrew's monotone chain
+    // Independent reference: Andrew's monotone chain.
     private static List<Point> ReferenceHull(List<Point> points)
     {
         var sorted = points
@@ -116,6 +187,7 @@ class HullValidator
         upper.RemoveAt(upper.Count - 1);
 
         lower.AddRange(upper);
+
         return lower;
     }
 
@@ -125,12 +197,11 @@ class HullValidator
              - (b.Y - a.Y) * (c.X - a.X);
     }
 
-    // Compare coordinates, regardless of hull traversal order
-    
+    // Compare hull vertices regardless of traversal order.
     private static bool SameVertices(
-        List<Point> actual, List<Point> expected)
+        List<Point> actual,
+        List<Point> expected)
     {
-        // Remove redundant collinear vertices before comparing
         var cleanedActual = RemoveCollinear(actual);
         var cleanedExpected = RemoveCollinear(expected);
 
@@ -143,9 +214,10 @@ class HullValidator
             .ToHashSet();
 
         return cleanedActual.Count == actualSet.Count &&
-            expectedSet.SetEquals(actualSet);
+               expectedSet.SetEquals(actualSet);
     }
 
+    // Remove redundant collinear vertices before comparison.
     private static List<Point> RemoveCollinear(List<Point> hull)
     {
         if (hull.Count <= 2)
@@ -167,12 +239,10 @@ class HullValidator
                 curr.Y >= Math.Min(prev.Y, next.Y) &&
                 curr.Y <= Math.Max(prev.Y, next.Y);
 
-            // Keep vertices unless they are redundant collinear points
             if (cross != 0 || !between)
                 cleaned.Add(curr);
         }
 
         return cleaned;
     }
-
 }
