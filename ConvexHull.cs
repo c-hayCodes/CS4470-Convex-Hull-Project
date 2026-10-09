@@ -2,28 +2,28 @@ class ConvexHullSolver
 {
     public List<Point> Solve(List<Point> sortedPoints)  // Input expected to be sorted as such: .OrderBy(p => p.X).ThenBy(p => p.Y)
     {
-        return ConvexHullDC(sortedPoints);
+        return ConvexHullDC(sortedPoints, 0, sortedPoints.Count);
     }
 
     public List<Point> SolveParallel(List<Point> sortedPoints, int? numThreads = null) // Input expected to be sorted as such: .OrderBy(p => p.X).ThenBy(p => p.Y)
     {
         var AvailableThreads = numThreads ?? Environment.ProcessorCount;
         int maxDepth = (int)Math.Ceiling(Math.Log2(AvailableThreads)); // Calculate the maximum depth for parallel processing based on our available threads
-        return ConvexHullParallelDC(sortedPoints, 0, maxDepth).GetAwaiter().GetResult(); // Call parallel divide-and-conquer, setting the max depth to the number of logical processors
+        return ConvexHullParallelDC(sortedPoints, 0, sortedPoints.Count, 0, maxDepth).GetAwaiter().GetResult(); // Call parallel divide-and-conquer, setting the max depth to the number of logical processors
     }
 
-    private List<Point> ConvexHullDC(List<Point> points)
+    private List<Point> ConvexHullDC(List<Point> points, int start, int end)
     {
+        int count = end - start;
         // Handle empty input
-        if (points.Count == 0)
+        if (count == 0)
             return new List<Point>();
 
-        // If every point has the same X coordinate,
-        // the hull consists of the highest and lowest points.
-        if (points[0].X == points[^1].X)
+        // If every point has the same X coordinate, the hull consists of the highest and lowest points.
+        if (points[start].X == points[end - 1].X)
         {
-            Point bottom = points.MinBy(p => p.Y);
-            Point top = points.MaxBy(p => p.Y);
+            Point bottom = points[start];
+            Point top = points[end - 1];
 
             if (bottom.Y == top.Y)
                 return new List<Point> { bottom };
@@ -32,36 +32,33 @@ class ConvexHullSolver
         }
 
         // Base case: 3 or fewer points
-        if (points.Count <= 3)
+        if (count <= 3)
         {
-            return BaseHull(points);
+            return BaseHull(points.GetRange(start, count));
         }
 
         // Divide the points into two halves
-        int mid = points.Count / 2;
+        int mid = start + count / 2;
         double splitX = points[mid].X;
 
-        // Move the split backward to avoid dividing
-        // points that share the same X coordinate.
-        while (mid > 0 && points[mid - 1].X == splitX)
+        // Move the split backward to avoid dividing points that share the same X coordinate.
+        while (mid > start && points[mid - 1].X == splitX)
         {
             mid--;
         }
 
-        // If moving backward would create an empty left half,
-        // move forward past all points sharing splitX instead.
-        if (mid == 0)
+        // If moving backward would create an empty left half, move forward past all points sharing splitX instead.
+        if (mid == start)
         {
-            mid = points.FindIndex(p => p.X > splitX);
+            while (mid < end && points[mid].X == splitX)
+            {
+                mid++;
+            }
         }
 
-        // Create the left and right subsets
-        List<Point> leftHalf = points.GetRange(0, mid);
-        List<Point> rightHalf = points.GetRange(mid, points.Count - mid);
-
         // Recursively calculate the hulls
-        List<Point> leftHull = ConvexHullDC(leftHalf);
-        List<Point> rightHull = ConvexHullDC(rightHalf);
+        List<Point> leftHull = ConvexHullDC(points, start, mid);
+        List<Point> rightHull = ConvexHullDC(points, mid, end);
 
         // Find upper and lower tangents
         var (leftUpper, rightUpper) =
@@ -82,43 +79,47 @@ class ConvexHullSolver
     }
 
     
-    private Task<List<Point>> ConvexHullParallelDC(List<Point> points, int depth, int maxDepth)
+    private Task<List<Point>> ConvexHullParallelDC(List<Point> points, int start, int end, int depth, int maxDepth)
     {
-        // At maximum depth, schedule the remaining
-        // divide-and-conquer work as a sequential task.
+        int count = end - start;
+
+        // Handle empty input
+        if (count == 0)
+            return Task.FromResult(new List<Point>());
+
+        // At maximum depth, schedule the remaining divide-and-conquer work as a sequential task.
         if (depth >= maxDepth ||
-            points.Count <= 3 ||
-            points[0].X == points[^1].X)
+            count <= 3 ||
+            points[start].X == points[end - 1].X)
         {
-            return Task.Run(() => ConvexHullDC(points));
+            return Task.Run(() => ConvexHullDC(points, start, end));
         }
 
         // Divide the points into two halves
-        int mid = points.Count / 2;
+        int mid = start + count / 2;
         double splitX = points[mid].X;
 
         // Keep points sharing the same X coordinate together
-        while (mid > 0 && points[mid - 1].X == splitX)
+        while (mid > start && points[mid - 1].X == splitX)
         {
             mid--;
         }
 
         // Prevent an empty left partition
-        if (mid == 0)
+        if (mid == start)
         {
-            mid = points.FindIndex(p => p.X > splitX);
+            while (mid < end && points[mid].X == splitX)
+            {
+                mid++;
+            }
         }
-
-        List<Point> leftHalf = points.GetRange(0, mid);
-        List<Point> rightHalf = points.GetRange(
-            mid, points.Count - mid);
 
         // Build both branches of the task tree
         Task<List<Point>> leftTask =
-            ConvexHullParallelDC(leftHalf, depth + 1, maxDepth);
+            ConvexHullParallelDC(points, start, mid, depth + 1, maxDepth);
 
         Task<List<Point>> rightTask =
-            ConvexHullParallelDC(rightHalf, depth + 1, maxDepth);
+            ConvexHullParallelDC(points, mid, end, depth + 1, maxDepth);
 
         // Merge when both dependencies finish
         return MergeWhenReady(leftTask, rightTask);
@@ -128,8 +129,7 @@ class ConvexHullSolver
         Task<List<Point>> leftTask,
         Task<List<Point>> rightTask)
     {
-        // Wait for both child tasks without blocking
-        // a ThreadPool worker during the wait.
+        // Wait for both child tasks without blocking a ThreadPool worker during the wait.
         await Task.WhenAll(leftTask, rightTask)
             .ConfigureAwait(false);
 

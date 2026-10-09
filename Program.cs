@@ -3,7 +3,7 @@ class Program
 {
     static void Main()
     {
-        bool validate = false;
+        bool validate = true;
         if (validate)
         {
             HullValidator.Run();
