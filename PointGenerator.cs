@@ -1,8 +1,8 @@
 class PointGenerator
 {
-    public static List<Point> Generate(int count, int maxCoordinate = 1000)
+    public static List<Point> Generate(int count, int maxCoordinate = 1000, int? seed = null)
     {
-        Random rand = new Random();
+        Random rand = new Random(seed ?? Random.Shared.Next());
         var points = new List<Point>();
 
         for (int i = 0; i < count; i++)

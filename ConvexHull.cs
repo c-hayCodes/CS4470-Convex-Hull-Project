@@ -1,19 +1,15 @@
 class ConvexHullSolver
 {
-    public List<Point> Solve(List<Point> points)
+    public List<Point> Solve(List<Point> sortedPoints)  // Input expected to be sorted as such: .OrderBy(p => p.X).ThenBy(p => p.Y)
     {
-        points = points.OrderBy(p => p.X).ThenBy(p => p.Y).ToList(); // Ensure points are sorted as required by the algorithm
-        Console.WriteLine("Solving convex hull...");
-        return ConvexHullDC(points);
+        return ConvexHullDC(sortedPoints);
     }
 
-    public List<Point> SolveParallel(List<Point> points)
+    public List<Point> SolveParallel(List<Point> sortedPoints, int? numThreads = null) // Input expected to be sorted as such: .OrderBy(p => p.X).ThenBy(p => p.Y)
     {
-        points = points.OrderBy(p => p.X).ThenBy(p => p.Y).ToList(); // Ensure points are sorted as required by the algorithm
-        var AvailableThreads = Environment.ProcessorCount;
-        Console.WriteLine("Solving convex hull in parallel with {0} threads...", AvailableThreads);
+        var AvailableThreads = numThreads ?? Environment.ProcessorCount;
         int maxDepth = (int)Math.Ceiling(Math.Log2(AvailableThreads)); // Calculate the maximum depth for parallel processing based on our available threads
-        return ConvexHullParallelDC(points, 0, maxDepth).GetAwaiter().GetResult(); // Call parallel divide-and-conquer, setting the max depth to the number of logical processors
+        return ConvexHullParallelDC(sortedPoints, 0, maxDepth).GetAwaiter().GetResult(); // Call parallel divide-and-conquer, setting the max depth to the number of logical processors
     }
 
     private List<Point> ConvexHullDC(List<Point> points)

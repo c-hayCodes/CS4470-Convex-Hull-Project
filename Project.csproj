@@ -7,9 +7,4 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="ScottPlot" Version="5.*" />
-    <PackageReference Include="ScottPlot.WinForms" Version="5.1.59" />
-  </ItemGroup>
-
 </Project>

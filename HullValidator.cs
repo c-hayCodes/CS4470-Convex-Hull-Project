@@ -3,6 +3,7 @@ class HullValidator
 {
     public static void Run()
     {
+        Console.WriteLine("Validator started");
         const int trialsPerSize = 100;
         const int maxPoints = 1000;
         const int seed = 4470;
@@ -17,6 +18,7 @@ class HullValidator
             for (int trial = 0; trial < trialsPerSize; trial++)
             {
                 List<Point> points = GeneratePoints(random, n);
+                points = points.OrderBy(p => p.X).ThenBy(p => p.Y).ToList(); // Ensure points are sorted as required by the algorithm
 
                 List<Point> actual = solver.Solve(points);
                 List<Point> expected = ReferenceHull(points);
@@ -41,16 +43,6 @@ class HullValidator
                     Console.WriteLine("\nActual hull:");
                     foreach (Point p in actual)
                         Console.WriteLine($"({p.X}, {p.Y})");
-
-                    HullVisualizer.Save(
-                        points, actual, "failed_hull.png");
-
-                    HullVisualizer.Save(
-                        points, expected, "expected_hull.png");
-
-                    Console.WriteLine(
-                        "\nSaved failed_hull.png and expected_hull.png");
-
                     return;
                 }
 
