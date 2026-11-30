@@ -19,7 +19,7 @@ class ConvexHullSolver
         if (count == 0)
             return new List<Point>();
 
-        // If every point has the same X coordinate, the hull consists of the highest and lowest points.
+        // If every point has the same X coordinate, the hulls consists of the highest and lowest points.
         if (points[start].X == points[end - 1].X)
         {
             Point bottom = points[start];
@@ -115,24 +115,17 @@ class ConvexHullSolver
         }
 
         // Build both branches of the task tree
-        Task<List<Point>> leftTask =
-            ConvexHullParallelDC(points, start, mid, depth + 1, maxDepth);
-
-        Task<List<Point>> rightTask =
-            ConvexHullParallelDC(points, mid, end, depth + 1, maxDepth);
+        Task<List<Point>> leftTask = ConvexHullParallelDC(points, start, mid, depth + 1, maxDepth);
+        Task<List<Point>> rightTask = ConvexHullParallelDC(points, mid, end, depth + 1, maxDepth);
 
         // Merge when both dependencies finish
         return MergeWhenReady(leftTask, rightTask);
     }
 
-    private async Task<List<Point>> MergeWhenReady(
-        Task<List<Point>> leftTask,
-        Task<List<Point>> rightTask)
+    private async Task<List<Point>> MergeWhenReady(Task<List<Point>> leftTask, Task<List<Point>> rightTask)
     {
         // Wait for both child tasks without blocking a ThreadPool worker during the wait.
-        await Task.WhenAll(leftTask, rightTask)
-            .ConfigureAwait(false);
-
+        await Task.WhenAll(leftTask, rightTask);
         List<Point> leftHull = await leftTask;
         List<Point> rightHull = await rightTask;
 
@@ -173,11 +166,6 @@ class ConvexHullSolver
         if (Slope(A, B) > Slope(A, C))
             (B, C) = (C, B);
         return new List<Point> { A, B, C };
-    }
-
-    private double Cross(Point a, Point b, Point c)
-    {
-        return (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
     }
 
     private (int leftUpper, int rightUpper) FindUpperTangents(List<Point> leftHull, List<Point> rightHull)

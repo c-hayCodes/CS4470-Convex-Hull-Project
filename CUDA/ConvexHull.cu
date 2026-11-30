@@ -275,7 +275,6 @@ std::vector<Point> ComputeConvexHull(const std::vector<Point>& points)
     );
 
     CheckCuda(cudaGetLastError());
-    CheckCuda(cudaDeviceSynchronize());
 
     // Merge hulls until only one remains
     while (numHulls > 1)
@@ -296,7 +295,6 @@ std::vector<Point> ComputeConvexHull(const std::vector<Point>& points)
         );
 
         CheckCuda(cudaGetLastError());
-        CheckCuda(cudaDeviceSynchronize());
 
         // Swap input and output buffers
         std::swap(d_hullPoints, d_tempPoints);
