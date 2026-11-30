@@ -123,6 +123,56 @@ void AppendPoint(Point* chain, int& count, Point p)
     chain[count++] = p;
 }
 
+__global__
+void BuildLargeInitialHulls(const Point* points, Point* hullPoints, Hull* hulls, Point* scratch, int N)
+{
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+
+    int start = tid * POINTS_PER_HULL;
+
+    if (start >= N)
+        return;
+
+    int count = min(POINTS_PER_HULL, N - start);
+
+    Point* lower = hullPoints + start;
+    Point* upper = scratch + start;
+
+    int lowerCount = 0;
+    int upperCount = 0;
+
+    // Construct lower boundary from left to right.
+    for (int i = 0; i < count; i++)
+    {
+        AppendPoint(
+            lower,
+            lowerCount,
+            points[start + i]
+        );
+    }
+
+    // Construct upper boundary from right to left.
+    for (int i = count - 1; i >= 0; i--)
+    {
+        AppendPoint(
+            upper,
+            upperCount,
+            points[start + i]
+        );
+    }
+
+    // Combine the boundaries, excluding shared endpoints.
+    int hullCount = lowerCount;
+
+    for (int i = 1; i < upperCount - 1; i++)
+    {
+        lower[hullCount++] = upper[i];
+    }
+
+    hulls[tid].start = start;
+    hulls[tid].count = hullCount;
+}
+
 __device__
 void AppendChain(const Point* hull, int hullCount, int start, int end, Point* chain, int& chainCount)
 {
@@ -267,12 +317,25 @@ std::vector<Point> ComputeConvexHull(const std::vector<Point>& points)
     ));
 
     // Build initial hulls
-    BuildInitialHulls<<<numBlocks, THREADS_PER_BLOCK>>>(
-        d_points,
-        d_hullPoints,
-        d_hulls,
-        N
-    );
+    if (POINTS_PER_HULL == 3)
+    {
+        BuildInitialHulls<<<numBlocks, THREADS_PER_BLOCK>>>(
+            d_points,
+            d_hullPoints,
+            d_hulls,
+            N
+        );
+    }
+    else
+    {
+        BuildLargeInitialHulls<<<numBlocks, THREADS_PER_BLOCK>>>(
+            d_points,
+            d_hullPoints,
+            d_hulls,
+            d_scratch,
+            N
+        );
+    }
 
     CheckCuda(cudaGetLastError());
 

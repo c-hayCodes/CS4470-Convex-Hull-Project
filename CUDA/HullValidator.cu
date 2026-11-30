@@ -197,9 +197,14 @@ bool RunHullValidator()
     std::cout << "Randomized tests passed\n";
 
     // Larger tests, including CUDA block boundaries.
+    constexpr int POINTS_PER_BLOCK = POINTS_PER_HULL * THREADS_PER_BLOCK;
+
     const int sizes[] = {
-        767, 768, 769,
-        1536, 1537,
+        POINTS_PER_BLOCK - 1,
+        POINTS_PER_BLOCK,
+        POINTS_PER_BLOCK + 1,
+        POINTS_PER_BLOCK * 2,
+        POINTS_PER_BLOCK * 2 + 1,
         10000, 100000, 1000000
     };
 

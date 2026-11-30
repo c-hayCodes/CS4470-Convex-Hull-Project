@@ -8,6 +8,7 @@
 #include <chrono>
 #include <random>
 #include <vector>
+#include <string>
 
 void RunHullBenchmark()
 {
@@ -27,7 +28,11 @@ void RunHullBenchmark()
         -1000000, 1000000
     );
 
-    std::ofstream csv("cuda_benchmark_results.csv");
+    std::ofstream csv(
+        "cuda_benchmark_chunk_" +
+        std::to_string(POINTS_PER_HULL) +
+        ".csv"
+    );
 
     if (!csv)
     {
@@ -38,6 +43,8 @@ void RunHullBenchmark()
     csv << "Points,Trials,HullVertices,AverageMs,MinMs,MaxMs\n";
 
     std::cout << "\nCUDA benchmark started\n\n";
+
+    std::cout << "Points per initial hull: " << POINTS_PER_HULL << "\n\n";
 
     for (int N : SIZES)
     {
