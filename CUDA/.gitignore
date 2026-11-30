@@ -1,0 +1,10 @@
+# Compiled binaries
+*.exe
+*.obj
+*.lib
+*.exp
+*.pdb
+*.ilk
+
+# Editor configuration
+.vscode/
