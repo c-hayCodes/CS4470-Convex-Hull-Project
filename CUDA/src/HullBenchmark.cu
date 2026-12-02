@@ -29,7 +29,7 @@ void RunHullBenchmark()
     );
 
     std::ofstream csv(
-        "cuda_benchmark_chunk_" +
+        "Results/CUDA/cuda_benchmark_chunk_" +
         std::to_string(POINTS_PER_HULL) +
         ".csv"
     );

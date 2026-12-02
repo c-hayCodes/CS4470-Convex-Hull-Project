@@ -173,7 +173,7 @@ class HullBenchmark
 
         string outputPath = Path.Combine(
             Directory.GetCurrentDirectory(),
-            "benchmark_results.csv"
+            "Results/CPU/benchmark_results.csv"
         );
 
         File.WriteAllLines(outputPath, csvLines);
