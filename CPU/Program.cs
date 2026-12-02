@@ -12,6 +12,8 @@ class Program
             Console.WriteLine("  validate-cross");
             Console.WriteLine("  generate-datasets");
             Console.WriteLine("  benchmark-shared");
+            Console.WriteLine("  strong-scaling");
+            Console.WriteLine("  weak-scaling");
             return 0;
         }
 
@@ -38,6 +40,14 @@ class Program
 
             case "benchmark-shared":
                 SharedBenchmark.Run();
+                break;
+
+            case "strong-scaling":
+                ScalingBenchmark.RunStrong();
+                break;
+
+            case "weak-scaling":
+                ScalingBenchmark.RunWeak();
                 break;
 
             default:

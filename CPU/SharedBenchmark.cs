@@ -8,7 +8,7 @@ class SharedBenchmark
 {
     private const int TRIALS = 10;
 
-    private static List<Point> LoadDataset(int n)
+    public static List<Point> LoadDataset(int n)
     {
         string path = $"Datasets/points_{n}.bin";
 
