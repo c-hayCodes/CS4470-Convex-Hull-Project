@@ -2,5 +2,6 @@
 #define HULL_BENCHMARK_CUH
 
 void RunHullBenchmark();
+bool RunSharedHullBenchmark();
 
 #endif

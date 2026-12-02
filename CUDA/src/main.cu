@@ -11,7 +11,7 @@ int main(int argc, char* argv[])
         std::cout << "Usage:\n";
         std::cout << "  convexhull.exe validate\n";
         std::cout << "  convexhull.exe benchmark\n";
-
+        std::cout << "  convexhull.exe benchmark-shared\n";
         return 0;
     }
 
@@ -27,6 +27,11 @@ int main(int argc, char* argv[])
         RunHullBenchmark();
 
         return 0;
+    }
+
+    if (mode == "benchmark-shared")
+    {
+        return RunSharedHullBenchmark() ? 0 : 1;
     }
 
     std::cerr << "Invalid mode: " << mode << '\n';

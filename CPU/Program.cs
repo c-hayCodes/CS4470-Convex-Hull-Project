@@ -9,6 +9,9 @@ class Program
             Console.WriteLine("  validate");
             Console.WriteLine("  validate-parallel");
             Console.WriteLine("  benchmark");
+            Console.WriteLine("  validate-cross");
+            Console.WriteLine("  generate-datasets");
+            Console.WriteLine("  benchmark-shared");
             return 0;
         }
 
@@ -24,6 +27,17 @@ class Program
 
             case "benchmark":
                 HullBenchmark.Run();
+                break;
+
+            case "validate-cross":
+                return HullValidatorCross.Run() ? 0 : 1;
+
+            case "generate-datasets":
+                DatasetGenerator.Run();
+                break;
+
+            case "benchmark-shared":
+                SharedBenchmark.Run();
                 break;
 
             default:
